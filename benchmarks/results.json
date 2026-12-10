@@ -1,19 +1,20 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-30T20:01:55.496Z",
+  "generatedAt": "2026-12-10T17:55:44.245Z",
   "estimator": "fixed character proxy: ceil(characters / 4)",
   "piVersion": "1.4.0",
   "totals": {
-    "leanTokens": 1505,
-    "upstreamTokens": 21352,
-    "savedTokens": 19847,
-    "reductionPercent": 93
+    "leanTokens": 1002,
+    "upstreamTokens": 12682,
+    "savedTokens": 11680,
+    "reductionPercent": 92.1
   },
   "extensions": [
     {
       "id": "web-access",
       "directory": "pi-web-access-lean",
       "displayName": "Web Access",
+      "group": "lean",
       "leanPackage": "@ssk_dev/pi-web-access-lean",
       "leanVersion": "0.48.0",
       "upstreamPackage": "pi-web-access",
@@ -103,6 +104,7 @@
       "id": "ask-user-question",
       "directory": "rpiv-ask-user-question-lean",
       "displayName": "Ask User Question",
+      "group": "lean",
       "leanPackage": "@ssk_dev/rpiv-ask-user-question-lean",
       "leanVersion": "2.16.0",
       "upstreamPackage": "@juicesharp/rpiv-ask-user-question",
@@ -162,6 +164,7 @@
       "id": "todo",
       "directory": "rpiv-todo-lean",
       "displayName": "Todo",
+      "group": "lean",
       "leanPackage": "@ssk_dev/rpiv-todo-lean",
       "leanVersion": "2.16.0",
       "upstreamPackage": "@juicesharp/rpiv-todo",
@@ -221,6 +224,7 @@
       "id": "subagents",
       "directory": "pi-subagents-lean",
       "displayName": "Subagents",
+      "group": "lean",
       "leanPackage": "@ssk_dev/pi-subagents-lean",
       "leanVersion": "0.26.4",
       "upstreamPackage": "@tintinweb/pi-subagents",
@@ -307,11 +311,47 @@
       ]
     },
     {
+      "id": "context-logbook",
+      "directory": "pi-context-logbook",
+      "displayName": "Context Logbook",
+      "group": "context",
+      "leanPackage": "pi-context-logbook",
+      "leanVersion": "0.1.0",
+      "profiles": [
+        {
+          "id": "default",
+          "label": "Default",
+          "lean": {
+            "totalTokens": 234,
+            "toolTokens": 234,
+            "promptDeltaTokens": 0,
+            "promptDeltaChars": 0,
+            "eventMessageChars": 0,
+            "activeToolNames": [
+              "recall"
+            ],
+            "tools": [
+              {
+                "name": "recall",
+                "chars": 935,
+                "tokens": 234,
+                "descriptionChars": 463,
+                "schemaChars": 463,
+                "snippetChars": 0,
+                "guidelineChars": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "id": "billion-context",
       "directory": "billion-context-pi-lean",
       "displayName": "Billion Context",
+      "group": "context",
       "leanPackage": "billion-context-pi-lean",
-      "leanVersion": "0.5.1",
+      "leanVersion": "0.5.2",
       "upstreamPackage": "billion-context-pi",
       "upstreamVersion": "0.1.83",
       "profiles": [

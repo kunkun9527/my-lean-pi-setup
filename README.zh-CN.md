@@ -4,22 +4,23 @@
 
 **给 Pi 装上电池，能耗更低，干活一样好。**
 
-5 个常用 Pi 扩展的精简版，外加一份 `AGENTS.md` 规则模板。<br>
+4 个常用 Pi 扩展的精简版、长上下文管理，外加一份 `AGENTS.md` 规则模板。<br>
 功能和效果不变，常驻上下文只剩一小部分。
 
 [English](README.md)
 
 <br>
 
-<img src="benchmarks/chart.zh-CN.svg" alt="启动时的常驻上下文：精简版与锁定上游对比" width="800">
+<img src="benchmarks/chart.zh-CN.svg" alt="启动时的常驻上下文：精简版与锁定上游对比，以及两个长上下文扩展" width="800">
 
 </div>
 
 ## 为什么做这个
 
-这是我自己在用的 [Pi coding agent](https://github.com/earendil-works/pi) 配置，目标是让每次请求少带点没用的上下文。这样 token 更少、成本更低，模型也能把注意力放在真正重要的内容上，表现更聪明。仓库里有三样东西：
+这是我自己在用的 [Pi coding agent](https://github.com/earendil-works/pi) 配置，目标是让每次请求少带点没用的上下文。这样 token 更少、成本更低，模型也能把注意力放在真正重要的内容上，表现更聪明。仓库里有四样东西：
 
-* **5 个常用扩展的精简版**：功能不变，工具说明短得多。
+* **4 个常用扩展的精简版**：功能不变，工具说明短得多。
+* **长上下文管理**：我自己写的 [pi-context-logbook](#pi-context-logbook)，或 [billion-context-pi-lean](#billion-context-pi-lean)，二选一。
 * **2 个搭配使用的组件**：分别负责基础 Prompt 和用量查看。
 * **一份 `AGENTS.md` 规则模板**。
 
@@ -44,10 +45,15 @@
    pi install npm:@ssk_dev/pi-web-access-lean
    pi install npm:@ssk_dev/rpiv-ask-user-question-lean
    pi install npm:@ssk_dev/rpiv-todo-lean
-   pi install npm:billion-context-pi-lean    # 或 pi-blackhole，见「长上下文管理」
    ```
 
-4. 再用 `pi-context-view` 测一次，看省了多少。
+4. 会话长的话，装一个[长上下文扩展](#长上下文管理)：
+
+   ```bash
+   pi install npm:pi-context-logbook    # 或 billion-context-pi-lean
+   ```
+
+5. 再用 `pi-context-view` 测一次，看省了多少。
 
 注意：
 
@@ -71,7 +77,7 @@ pi install npm:pi-context-view
 
 ### pi-docs-slim
 
-[pi-docs-slim](https://github.com/kunkun9527/pi-docs-slim) 让 Pi 默认附带的文档说明改成需要时才加载（用 `/pi` 提问），基础 Prompt 因此变短。这段说明是一个约 1,400 字符（约 350 tokens）的 `<docs>` 块，每条请求都会带上；在 Pi-Bolt 的裸系统提示词上，去掉它后从 2,561 字符降到 1,153 字符（−55%）。它精简的是 Pi 自己的提示词而不是扩展，所以不计入扩展的基准；测量方式见[它的 README](https://github.com/kunkun9527/pi-docs-slim/blob/main/README.zh-CN.md#能省多少)。它 fork 自 Rob Zolkos 的 [pi-slim](https://github.com/robzolkos/pi-slim)，改成能在 Pi 0.87.1 上用；原版在这个版本上已经去不掉文档说明了。
+[pi-docs-slim](https://github.com/kunkun9527/pi-docs-slim) 让 Pi 默认附带的文档说明改成需要时才加载（用 `/pi` 提问），基础 Prompt 因此变短。这段说明是一个约 1,400 字符（约 350 tokens）的 `<docs>` 块，每条请求都会带上；在一个裸系统提示词上，去掉它后从 2,561 字符降到 1,153 字符（−55%）。它精简的是 Pi 自己的提示词而不是扩展，所以不计入扩展的基准；测量方式见[它的 README](https://github.com/kunkun9527/pi-docs-slim/blob/main/README.zh-CN.md#能省多少)。它 fork 自 Rob Zolkos 的 [pi-slim](https://github.com/robzolkos/pi-slim)，改成能在 Pi 0.87.1 上用；原版在这个版本上已经去不掉文档说明了。
 
 ```bash
 pi install npm:@ssk_dev/pi-docs-slim
@@ -87,12 +93,13 @@ pi install npm:@ssk_dev/pi-docs-slim
 | [pi-web-access-lean](https://github.com/kunkun9527/pi-web-access-lean) | 搜索网页、核实说法、抓取页面，长结果可分页 | 4 个工具合成一个 `web_access`，高级参数要用时再查帮助 |
 | [rpiv-ask-user-question-lean](https://github.com/kunkun9527/rpiv-ask-user-question-lean) | 需求或决定不明确时，用选择题问用户 | 删掉说明里重复的话；提问界面和选项校验没动 |
 | [rpiv-todo-lean](https://github.com/kunkun9527/rpiv-todo-lean) | 拆任务、记依赖、跟进度 | 换成更短、更平的 Schema；功能一个没少 |
-| [billion-context-pi-lean](https://github.com/kunkun9527/billion-context-pi-lean) | 把较早的对话压成摘要，需要时找回原文，长会话也能把上下文控制得很小 | 8 个工具精简成 `compress` 和 `acp_context` 两个（子代理委派已删）；常驻提示只留调用前必须的规则 |
+
+billion-context-pi-lean 也是精简版，但它放在[长上下文管理](#长上下文管理)里，和 pi-context-logbook 一起对比。
 
 ### 启动时的上下文占用
 
 <!-- token-benchmark:aggregate:start -->
-5 个精简版合计，模型每轮都要读的常驻上下文比锁定的上游版本少 **19,847 tokens（93.0%）**，对比图见[开头](#我的-pi-精简配置)。
+4 个精简版合计，模型每轮都要读的常驻上下文比锁定的上游版本少 **11,680 tokens（92.1%）**，对比图见[开头](#我的-pi-精简配置)。
 
 <details>
 <summary>逐项数字和测量方式</summary>
@@ -103,8 +110,7 @@ pi install npm:@ssk_dev/pi-docs-slim
 | `rpiv-ask-user-question-lean` | **220** | 1,258 | 1,038 | **82.5%** |
 | `rpiv-todo-lean` | **354** | 1,303 | 949 | **72.8%** |
 | `pi-subagents-lean` | **275** | 8,956 | 8,681 | **96.9%** |
-| `billion-context-pi-lean` | **503** | 8,670 | 8,167 | **94.2%** |
-| **合计** | **1,505** | **21,352** | **19,847** | **93.0%** |
+| **合计** | **1,002** | **12,682** | **11,680** | **92.1%** |
 
 - 用 Pi `1.4.0` 和仓库里的 `npm run benchmark` 测量。
 - 每个版本在独立的临时进程里测，工作目录、Home 和 Pi Agent 目录都是空的。
@@ -116,29 +122,64 @@ pi install npm:@ssk_dev/pi-docs-slim
 
 ## 长上下文管理
 
-我默认用 **billion-context-pi-lean**，**pi-blackhole** 作为备选。两个都负责管理长上下文（比如一个会话连续跑好几天，累计几十亿 tokens），但思路不同。**只装一个**，两个都会接管 Pi 的压缩，同时装会互相覆盖。
+这类扩展负责把长会话（比如一个会话连续跑好几天，累计几十亿 tokens）的上下文控制在一定范围内：比如 1M 窗口的模型，上下文也不超过 200k 左右，让模型一直待在表现最好的区间（smart zone），避免 context rot（上下文越长，模型越容易忽略或记错前面的内容）。
 
-两个扩展的核心作用，是把上下文控制在一定范围内：比如 1M 窗口的模型，上下文也不超过 200k 左右，让模型一直待在表现最好的区间（smart zone），避免 context rot（上下文越长，模型越容易忽略或记错前面的内容）。billion-context-pi-lean 默认就能做到；pi-blackhole 的默认阈值比较宽松，推荐调低，见[下面的说明](#pi-blackhole)。
+我现在默认用 **pi-context-logbook**；**billion-context-pi-lean** 仍在维护，依然是不错的备选。**二选一，只装一个**：两个都会接管 Pi 的压缩，同时装会互相覆盖。
 
 压缩点我设在 150k–200k。按 Opus 5.5 的价格回放我自己的会话，成本最低的点在 95k 左右，但压缩太勤；150k–200k 只贵 10%–21%，压缩次数少 57%–72%；一直跑到 1M 要贵 175%。推导见[成本怎么算](docs/long-context.zh-CN.md)。
 
-| | billion-context-pi-lean | pi-blackhole |
+| | pi-context-logbook | billion-context-pi-lean |
 | --- | --- | --- |
-| 谁来压缩 | 模型自己决定什么时候压、压哪一段；摘要由主模型或你指定的便宜模型写 | 程序按规则提取目标、文件、提交、偏好等，不调用模型 |
-| 压缩成本 | 写摘要要花输出 token；配了便宜的摘要模型后，主模型只写 1–2 句说明 | 压缩本身零成本 |
-| 找回原文 | `decompress` 把原文还原回上下文 | `recall` 搜原始会话记录，按需取回片段 |
-| 缓存 | 对缓存友好 | 压缩后用提取的信息和记忆重写前缀，要重新写一次缓存，但量不大 |
-| 额外要求 | 无；便宜的摘要模型可选 | 自带的记忆功能靠后台 worker 运行，要配一个便宜的模型 |
+| 什么时候压缩 | 上下文到你设的大小（默认 200K） | 可压缩的旧内容攒够一定量（Nudge interval，默认 50K；在我的会话里约等于总量 150k） |
+| 谁决定、谁来写 | 扩展自己决定；笔记在后台由主模型或你指定的便宜模型写 | 主模型调用 `compress` 选范围；摘要由主模型或便宜的摘要模型写 |
+| 找回原文 | `recall` 搜索原文（支持中文）或按消息编号取回；原文始终留在会话里 | `decompress` 把原文还原回上下文 |
+| 压缩后的缓存 | 笔记只追加；压缩后第一次请求缓存命中 85%–88%（实测） | 对缓存友好 |
 
-**什么时候换成 pi-blackhole**（其他情况用 billion-context-pi-lean 就行）：
+每次请求固定多带的上下文：
 
-* 想让压缩完全不花模型 token：它按规则提取，不调用模型。
-* 想要后台记忆，持续记下关键事实和决策。
-* 有便宜的模型给它的 worker 用（比如 GPT Luna，或者本地模型），也不介意每次压缩后重新写一次前缀缓存。
+<!-- token-benchmark:context:start -->
+| 扩展 | 每次请求固定多带 | 构成 | 对照 |
+| --- | ---: | --- | --- |
+| `pi-context-logbook` | **234** | `recall` (234) | 全新设计，没有上游 |
+| `billion-context-pi-lean` | **503** | `compress` (231) + `acp_context` (87) + 提示词注入 (185) | 上游 `billion-context-pi@0.1.83` 为 8,670 |
+
+<sub>测量方式同[精简版扩展](#启动时的上下文占用)：Pi 1.4.0，Token 按 `ceil(字符数 / 4)` 估算。</sub>
+<!-- token-benchmark:context:end -->
+
+### pi-context-logbook
+
+[pi-context-logbook](https://github.com/kunkun9527/pi-context-logbook/blob/master/README_zh-CN.md) 是我自己写的扩展。维护 billion-context-pi-lean 的这段时间，让我弄清了长会话真正需要什么，于是基于 Pi 自带的压缩重新设计了一个：较早的消息在后台写成笔记，原始消息永远不会丢。
+
+**为什么现在默认用它：**
+
+* **压缩不打断工作。** 笔记在后台写，你和模型照常干活；写好后在 Pi 空闲时、或一次运行的两步之间换上。模型不用花一轮去决定压什么。
+* **缓存一直热着。** 笔记只追加，前面放一段固定开场，最新笔记之前的内容都不变。实测：压缩后第一次请求的缓存命中率 85%–88%，笔记放在最前时只有 26%–39%（[测试记录](https://github.com/kunkun9527/pi-context-logbook/blob/master/docs/VERIFY.md)，英文）。
+* **原文不丢。** 每条原始消息都留在会话里。笔记里每一条都标了消息编号，`recall` 能搜索原文（支持中文），也能按编号取回。
+* **开箱就在合适的范围。** 默认 200K 压缩，正好落在上面说的 150k–200k 之间，另有 500K 兜底，不用调。
+* **笔记可以交给便宜模型写。** 默认由主模型写；在 `/ctx-settings` 里可以换成更便宜的模型。
+* **轻，也容易撤回。** 常驻的只有一个 `recall` 工具。它不改 Pi 的任何设置，卸掉后 Pi 自带的压缩就回来了。
+
+代价：每次压缩要调用一次模型；它也比较新，真实会话测试用的笔记模型是 Claude Haiku 5.5。
+
+<details>
+<summary><b>配置方法</b>：安装、确认已加载，可选指定更便宜的笔记模型</summary>
+
+1. 安装：`pi install npm:pi-context-logbook`（需要 Pi 1.2.0 或更新）。
+2. 启动 Pi（或执行 `/reload`），运行 `/ctx-status`：第一行以 `compaction: on` 开头，说明已经加载。
+3. 可选：在 `/ctx-settings` 里指定更便宜的笔记模型。
+
+不要和 billion-context-pi-lean 或 pi-blackhole 同时启用。其他配置见它的 [README](https://github.com/kunkun9527/pi-context-logbook/blob/master/README_zh-CN.md)；设计细节和示意图见[工作原理](https://github.com/kunkun9527/pi-context-logbook/blob/master/docs/HOW-IT-WORKS.zh-CN.md)。
+
+</details>
 
 ### billion-context-pi-lean
 
 [billion-context-pi-lean](https://github.com/kunkun9527/billion-context-pi-lean) 会把较早的对话压成摘要，需要时再把细节找回来。由模型自己决定什么时候压、压哪一段，而不是到了上限一刀切。长会话、上下文窗口小的模型最用得上。
+
+**什么时候选它，而不是 pi-context-logbook：**
+
+* 想让模型自己决定什么时候压、压哪一段。
+* 想把原文直接还原回上下文（`decompress`），而不是按需取回。
 
 可压缩的旧内容攒够一定量（Nudge interval，默认 50K）时，它会提醒模型压缩。这个数不是上下文总量：在我的会话里，默认值大约在 150k 时压缩，我用的 70K 大约在 185k，基本不用调。
 
@@ -163,7 +204,20 @@ pi install npm:@ssk_dev/pi-docs-slim
 
 ### pi-blackhole
 
+已经不是我的首选，留作参考。
+
+<details>
+<summary><b>pi-blackhole</b>：按规则压缩，带后台记忆。什么时候选它、配置方法、中文 fork</summary>
+
 [pi-blackhole](https://github.com/k0valik/pi-blackhole) 用算法压缩替代 Pi 自带的 `/compact`，从旧对话里提取结构化信息，不调用模型。它自带观察式记忆：后台 worker 持续记下关键事实和决策，压缩时一起带上。
+
+**什么时候选它**（而不是上面两个）：
+
+* 想让压缩本身完全不花模型 token：它按规则提取目标、文件、提交、偏好等，不调用模型。
+* 想要后台记忆，持续记下关键事实和决策。
+* 有便宜的模型给它的 worker 用（比如 GPT Luna，或者本地模型），也不介意每次压缩后重新写一次前缀缓存：提取的信息和记忆会组成新的前缀，不过量不大。
+
+它的 `recall` 搜原始会话记录，按需取回片段。它的默认阈值比上面说的 150k–200k 宽松，记得调低（见下面第 3 步）。
 
 <details>
 <summary><b>配置方法</b>：安装、给记忆配便宜模型、调低压缩阈值</summary>
@@ -212,6 +266,8 @@ pi install git:github.com/kunkun9527/pi-blackhole
 ```
 
 用 git 安装需要先在 `~/.pi/agent/settings.json` 里设置 `"npmCommand": ["npm"]`。原版和 fork 只能装一个。
+
+</details>
 
 </details>
 

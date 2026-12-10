@@ -14,13 +14,23 @@ const packagesRoot = path.dirname(setupRoot);
 const config = JSON.parse(await readFile(path.join(setupRoot, "benchmarks", "config.json"), "utf8"));
 const results = JSON.parse(await readFile(path.join(setupRoot, "benchmarks", "results.json"), "utf8"));
 
-test("configuration covers the maintained public Lean wrappers", async () => {
-  assert.equal(config.extensions.length, 5);
+test("configuration covers the maintained public Lean wrappers and long-context extensions", async () => {
+  assert.equal(config.extensions.length, 6);
+  assert.equal(config.extensions.filter((extension) => (extension.group ?? "lean") === "lean").length, 4);
+  assert.deepEqual(
+    config.extensions.filter((extension) => extension.group === "context").map((extension) => extension.directory),
+    ["pi-context-logbook", "billion-context-pi-lean"],
+  );
   assert.equal(config.extensions.some((extension) => extension.directory === "pi-hashline-edit-pro-lean"), false);
   assert.equal(config.extensions.some((extension) => extension.directory === "pi-goal-lean"), false);
   for (const extension of config.extensions) {
     const packageRoot = path.join(packagesRoot, extension.directory);
     await access(path.join(packageRoot, extension.leanEntry ?? "index.ts"));
+    // Only long-context extensions may be original designs without an upstream to compare against.
+    if (!extension.upstreamPackage) {
+      assert.equal(extension.group, "context");
+      continue;
+    }
     const packageJson = JSON.parse(await readFile(path.join(packageRoot, "package.json"), "utf8"));
     const declaredVersion = packageJson.dependencies?.[extension.upstreamPackage] ?? packageJson.devDependencies?.[extension.upstreamPackage];
     assert.match(declaredVersion, /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/);
@@ -46,6 +56,10 @@ test("snapshot arithmetic and aggregate totals are internally consistent", () =>
   for (const extension of results.extensions) {
     const defaultProfile = extension.profiles.find((profile) => profile.id === "default") ?? extension.profiles[0];
     for (const profile of extension.profiles) {
+      if (!profile.upstream) {
+        assert.equal(extension.upstreamPackage, undefined);
+        continue;
+      }
       assert.equal(profile.savedTokens, profile.upstream.totalTokens - profile.lean.totalTokens);
       assert.equal(
         profile.reductionPercent,
@@ -54,6 +68,8 @@ test("snapshot arithmetic and aggregate totals are internally consistent", () =>
           : Math.round(profile.savedTokens / profile.upstream.totalTokens * 1000) / 10,
       );
     }
+    // Totals cover the Lean group only.
+    if (extension.group !== "lean") continue;
     leanTokens += defaultProfile.lean.totalTokens;
     upstreamTokens += defaultProfile.upstream.totalTokens;
   }
@@ -72,7 +88,7 @@ test("all generated README blocks have exactly one start and end marker", async 
     path.join(setupRoot, "README.zh-CN.md"),
   ];
   const benchmarkBlockOptional = new Set();
-  for (const extension of config.extensions) {
+  for (const extension of config.extensions.filter((item) => item.upstreamPackage)) {
     for (const fileName of ["README.md", "README_zh-CN.md"]) {
       const filePath = path.join(packagesRoot, extension.directory, fileName);
       files.push(filePath);
@@ -83,7 +99,7 @@ test("all generated README blocks have exactly one start and end marker", async 
   for (const filePath of files) {
     const content = await readFile(filePath, "utf8");
     const isSetupReadme = path.dirname(filePath) === setupRoot;
-    const ids = isSetupReadme ? ["aggregate"] : ["summary"];
+    const ids = isSetupReadme ? ["aggregate", "context"] : ["summary"];
     if (!isSetupReadme && !benchmarkBlockOptional.has(filePath)) ids.push("benchmark");
     for (const id of ids) {
       assert.equal(content.split(`<!-- token-benchmark:${id}:start -->`).length - 1, 1, `${filePath}: ${id} start`);
@@ -135,6 +151,6 @@ test("report runs all measurements with isolated worker cwd and environment", as
     timeout: 180_000,
     maxBuffer: 2 * 1024 * 1024,
   });
-  assert.match(stdout, /Measuring 5 Lean extensions in isolated Pi sessions/);
+  assert.match(stdout, /Measuring 6 extensions in isolated Pi sessions/);
   assert.match(stdout, /Report only: no files changed/);
 });

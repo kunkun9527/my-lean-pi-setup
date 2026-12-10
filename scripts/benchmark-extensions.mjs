@@ -36,7 +36,7 @@ try {
 
 async function main() {
   await preloadReadmes();
-  console.log(`\nMeasuring ${config.extensions.length} Lean extensions in isolated Pi sessions...\n`);
+  console.log(`\nMeasuring ${config.extensions.length} extensions in isolated Pi sessions...\n`);
 
   let current;
   try {
@@ -125,16 +125,21 @@ async function measureAll(extensionConfigs) {
   for (const extensionConfig of extensionConfigs) {
     const packageRoot = containedPath(packagesRoot, extensionConfig.directory, `${extensionConfig.id}: directory`);
     const leanPackage = JSON.parse(await readFile(path.join(packageRoot, "package.json"), "utf8"));
-    const dependency = await validateUpstreamDependency(packageRoot, leanPackage, extensionConfig);
-    const { upstreamRoot, upstreamPackage } = dependency;
-    const upstreamEntry = upstreamPackage.pi?.extensions?.[0] ?? upstreamPackage.main;
-    if (typeof upstreamEntry !== "string" || upstreamEntry.length === 0) {
-      throw new Error(`${extensionConfig.id}: upstream package has no valid pi.extensions or main entry.`);
+    // Extensions without an upstream (original designs) are measured alone.
+    let upstreamPackage;
+    let upstreamExtensionPath;
+    if (extensionConfig.upstreamPackage) {
+      const dependency = await validateUpstreamDependency(packageRoot, leanPackage, extensionConfig);
+      upstreamPackage = dependency.upstreamPackage;
+      const upstreamEntry = upstreamPackage.pi?.extensions?.[0] ?? upstreamPackage.main;
+      if (typeof upstreamEntry !== "string" || upstreamEntry.length === 0) {
+        throw new Error(`${extensionConfig.id}: upstream package has no valid pi.extensions or main entry.`);
+      }
+      upstreamExtensionPath = containedPath(dependency.upstreamRoot, upstreamEntry, `${extensionConfig.id}: upstream entry`);
+      await access(upstreamExtensionPath);
     }
-    const upstreamExtensionPath = containedPath(upstreamRoot, upstreamEntry, `${extensionConfig.id}: upstream entry`);
     const leanExtensionPath = containedPath(packageRoot, extensionConfig.leanEntry ?? "index.ts", `${extensionConfig.id}: lean entry`);
     await access(leanExtensionPath);
-    await access(upstreamExtensionPath);
     console.log(`  ${extensionConfig.displayName}`);
     const profiles = [];
     for (const profile of extensionConfig.profiles) {
@@ -144,6 +149,13 @@ async function measureAll(extensionConfigs) {
         profile,
         extensionPath: leanExtensionPath,
       });
+      piVersion ??= lean.piVersion;
+      if (!upstreamExtensionPath) {
+        if (lean.piVersion !== piVersion) throw new Error(`${extensionConfig.id}: inconsistent Pi versions during measurement.`);
+        profiles.push({ id: profile.id, label: profile.label, ...(profile.labelZh ? { labelZh: profile.labelZh } : {}), lean: compactMeasurement(lean) });
+        console.log(`    ${profile.label}: ${lean.totalTokens} (no upstream)`);
+        continue;
+      }
       const upstream = await runMeasurement({
         extensionId: extensionConfig.id,
         variant: "upstream",
@@ -151,7 +163,6 @@ async function measureAll(extensionConfigs) {
         extensionPath: upstreamExtensionPath,
         adapterFactory: extensionConfig.upstreamFactory,
       });
-      piVersion ??= lean.piVersion;
       if (lean.piVersion !== piVersion || upstream.piVersion !== piVersion) {
         throw new Error(`${extensionConfig.id}: inconsistent Pi versions during measurement.`);
       }
@@ -172,15 +183,16 @@ async function measureAll(extensionConfigs) {
       id: extensionConfig.id,
       directory: extensionConfig.directory,
       displayName: extensionConfig.displayName,
+      group: extensionConfig.group ?? "lean",
       leanPackage: leanPackage.name,
       leanVersion: leanPackage.version,
-      upstreamPackage: upstreamPackage.name,
-      upstreamVersion: upstreamPackage.version,
+      ...(upstreamPackage ? { upstreamPackage: upstreamPackage.name, upstreamVersion: upstreamPackage.version } : {}),
       profiles,
     });
   }
 
-  const defaults = extensions.map((extension) => extension.profiles.find((profile) => profile.id === "default") ?? extension.profiles[0]);
+  // Totals cover the Lean group only; long-context extensions are compared on their own.
+  const defaults = extensions.filter((extension) => extension.group === "lean").map((extension) => extension.profiles.find((profile) => profile.id === "default") ?? extension.profiles[0]);
   const leanTokens = defaults.reduce((sum, profile) => sum + profile.lean.totalTokens, 0);
   const upstreamTokens = defaults.reduce((sum, profile) => sum + profile.upstream.totalTokens, 0);
   const savedTokens = upstreamTokens - leanTokens;
@@ -315,6 +327,7 @@ function renderAllReadmes(result, extensionConfigs) {
   const files = new Map();
   for (const extensionConfig of extensionConfigs) {
     const extension = result.extensions.find((item) => item.id === extensionConfig.id);
+    if (!extension.upstreamPackage) continue;
     const packageRoot = path.join(packagesRoot, extension.directory);
     for (const [fileName, language] of [["README.md", "en"], [EXTENSION_ZH_README, "zh"]]) {
       const filePath = path.join(packageRoot, fileName);
@@ -342,7 +355,45 @@ function renderExtensionReadme(filePath, extension, piVersion, language) {
 }
 
 function renderSetupReadme(filePath, result, language) {
-  return replaceManagedBlock(readFileSyncText(filePath), "aggregate", aggregateBenchmark(result, language), filePath);
+  const rendered = replaceManagedBlock(readFileSyncText(filePath), "aggregate", aggregateBenchmark(result, language), filePath);
+  return replaceManagedBlock(rendered, "context", contextBenchmark(result, language), filePath);
+}
+
+function leanExtensions(result) {
+  return result.extensions.filter((extension) => extension.group === "lean");
+}
+
+function contextExtensions(result) {
+  return result.extensions.filter((extension) => extension.group === "context");
+}
+
+function contextBenchmark(result, language) {
+  const zh = language === "zh";
+  const rows = contextExtensions(result).map((extension) => {
+    const profile = defaultProfile(extension);
+    const upstream = profile.upstream
+      ? zh
+        ? `上游 \`${extension.upstreamPackage}@${extension.upstreamVersion}\` 为 ${format(profile.upstream.totalTokens)}`
+        : `upstream \`${extension.upstreamPackage}@${extension.upstreamVersion}\`: ${format(profile.upstream.totalTokens)}`
+      : zh ? "全新设计，没有上游" : "original design, no upstream";
+    return `| \`${extension.directory}\` | **${format(profile.lean.totalTokens)}** | ${breakdown(profile.lean, language)} | ${upstream} |`;
+  });
+  if (zh) {
+    return [
+      "| 扩展 | 每次请求固定多带 | 构成 | 对照 |",
+      "| --- | ---: | --- | --- |",
+      ...rows,
+      "",
+      `<sub>测量方式同[精简版扩展](#启动时的上下文占用)：Pi ${result.piVersion}，Token 按 \`ceil(字符数 / 4)\` 估算。</sub>`,
+    ].join("\n");
+  }
+  return [
+    "| Extension | Always-on per request | Breakdown | Reference |",
+    "| --- | ---: | --- | --- |",
+    ...rows,
+    "",
+    `<sub>Measured like [the lean extensions](#context-used-at-startup): Pi ${result.piVersion}, tokens estimated as \`ceil(characters / 4)\`.</sub>`,
+  ].join("\n");
 }
 
 function extensionSummary(extension, language) {
@@ -426,14 +477,15 @@ function profileBenchmark(extension, piVersion, language) {
 }
 
 function aggregateBenchmark(result, language) {
-  const rows = result.extensions.map((extension) => {
+  const count = leanExtensions(result).length;
+  const rows = leanExtensions(result).map((extension) => {
     const profile = extension.profiles.find((item) => item.id === "default") ?? extension.profiles[0];
     return `| \`${extension.directory}\` | **${format(profile.lean.totalTokens)}** | ${format(profile.upstream.totalTokens)} | ${format(profile.savedTokens)} | **${profile.reductionPercent.toFixed(1)}%** |`;
   });
   const totals = result.totals;
   if (language === "zh") {
     return [
-      `${config.extensions.length} 个精简版合计，模型每轮都要读的常驻上下文比锁定的上游版本少 **${format(totals.savedTokens)} tokens（${totals.reductionPercent.toFixed(1)}%）**，对比图见[开头](#我的-pi-精简配置)。`,
+      `${count} 个精简版合计，模型每轮都要读的常驻上下文比锁定的上游版本少 **${format(totals.savedTokens)} tokens（${totals.reductionPercent.toFixed(1)}%）**，对比图见[开头](#我的-pi-精简配置)。`,
       "",
       "<details>",
       "<summary>逐项数字和测量方式</summary>",
@@ -452,7 +504,7 @@ function aggregateBenchmark(result, language) {
     ].join("\n");
   }
   return [
-    `Together, the ${config.extensions.length} Lean extensions cut the always-on context the model reads every turn by **${format(totals.savedTokens)} tokens (${totals.reductionPercent.toFixed(1)}%)** versus their pinned upstream versions; the chart is [at the top](#my-lean-pi-setup).`,
+    `Together, the ${count} Lean extensions cut the always-on context the model reads every turn by **${format(totals.savedTokens)} tokens (${totals.reductionPercent.toFixed(1)}%)** versus their pinned upstream versions; the chart is [at the top](#my-lean-pi-setup).`,
     "",
     "<details>",
     "<summary>Per-extension numbers and methodology</summary>",
@@ -480,6 +532,8 @@ const chartText = {
     upstream: "Pinned upstream",
     lean: "Lean",
     footnote: "Tokens estimated as ceil(chars / 4).",
+    contextCaption: "Long-context management: install one of the two",
+    noUpstream: "original design, no upstream",
     extensionCaption: (upstream) => `Always-on context vs. upstream ${upstream}`,
     extensionAlt: (upstream, lean, percent) => `Always-on context: ${upstream} tokens upstream, ${lean} Lean, ${percent}% less`,
   },
@@ -491,6 +545,8 @@ const chartText = {
     upstream: "锁定上游",
     lean: "精简版",
     footnote: "Token 按 ceil(字符数 / 4) 估算。",
+    contextCaption: "长上下文管理：两个选一个装",
+    noUpstream: "全新设计，没有上游",
     extensionCaption: (upstream) => `常驻上下文，对比上游 ${upstream}`,
     extensionAlt: (upstream, lean, percent) => `常驻上下文：上游 ${upstream} tokens，精简版 ${lean}，少 ${percent}%`,
   },
@@ -500,7 +556,7 @@ function renderCharts(result) {
   const files = new Map();
   for (const text of Object.values(chartText)) {
     files.set(path.join(setupRoot, "benchmarks", text.file), renderChart(result, text));
-    for (const extension of result.extensions) {
+    for (const extension of result.extensions.filter((item) => item.upstreamPackage)) {
       files.set(path.join(packagesRoot, extension.directory, EXTENSION_CHART_DIR, text.file), renderExtensionChart(extension, text));
     }
   }
@@ -541,34 +597,44 @@ function renderExtensionChart(extension, text) {
 
 // One SVG serves GitHub light and dark themes through prefers-color-scheme.
 function renderChart(result, text) {
-  const rows = result.extensions
-    .map((extension) => ({
-      name: extension.directory,
-      profile: extension.profiles.find((item) => item.id === "default") ?? extension.profiles[0],
-    }))
-    .sort((a, b) => b.profile.upstream.totalTokens - a.profile.upstream.totalTokens);
+  const toRows = (extensions) => extensions.map((extension) => ({ name: extension.directory, profile: defaultProfile(extension) }));
+  const rows = toRows(leanExtensions(result)).sort((a, b) => b.profile.upstream.totalTokens - a.profile.upstream.totalTokens);
+  // Long-context extensions keep config order: the recommended one first.
+  const contextRows = toRows(contextExtensions(result));
   const barX = 250;
   const maxBar = 440;
-  const maxTokens = Math.max(1, ...rows.map((row) => row.profile.upstream.totalTokens));
+  const maxTokens = Math.max(1, ...[...rows, ...contextRows].map((row) => row.profile.upstream?.totalTokens ?? row.profile.lean.totalTokens));
   const width = (tokens) => Math.max(1, Math.round(tokens / maxTokens * maxBar * 10) / 10);
   const totals = result.totals;
-  const height = 150 + rows.length * 50 + 30;
-  const rowSvg = rows.map(({ name, profile }, index) => {
-    const upW = width(profile.upstream.totalTokens);
+  const contextTop = 150 + rows.length * 50 + 14;
+  const height = contextRows.length > 0 ? contextTop + 40 + contextRows.length * 50 + 30 : 150 + rows.length * 50 + 30;
+  const rowGroup = ({ name, profile }, y) => {
     const leanW = width(profile.lean.totalTokens);
+    const upstream = profile.upstream
+      ? `      <rect x="${barX}" y="6" width="${width(profile.upstream.totalTokens)}" height="11" class="up"/><text x="${round1(barX + width(profile.upstream.totalTokens) + 8)}" y="16" class="mu num">${format(profile.upstream.totalTokens)}</text>`
+      : `      <text x="${barX}" y="16" class="mu" font-size="12">${escapeXml(text.noUpstream)}</text>`;
+    const note = profile.upstream ? `−${profile.reductionPercent.toFixed(1)}%` : "";
     return [
-      `    <g transform="translate(0,${150 + index * 50})">`,
+      `    <g transform="translate(0,${y})">`,
       `      <text x="24" y="22" class="fg">${escapeXml(name)}</text>`,
-      `      <rect x="${barX}" y="6" width="${upW}" height="11" class="up"/><text x="${round1(barX + upW + 8)}" y="16" class="mu num">${format(profile.upstream.totalTokens)}</text>`,
-      `      <rect x="${barX}" y="21" width="${leanW}" height="11" class="ac"/><text x="${round1(barX + leanW + 8)}" y="31" class="fg num" font-weight="600">${format(profile.lean.totalTokens)} <tspan class="mu" font-weight="400">−${profile.reductionPercent.toFixed(1)}%</tspan></text>`,
+      upstream,
+      `      <rect x="${barX}" y="21" width="${leanW}" height="11" class="ac"/><text x="${round1(barX + leanW + 8)}" y="31" class="fg num" font-weight="600">${format(profile.lean.totalTokens)}${note ? ` <tspan class="mu" font-weight="400">${note}</tspan>` : ""}</text>`,
       "    </g>",
     ].join("\n");
-  });
+  };
+  const rowSvg = rows.map((row, index) => rowGroup(row, 150 + index * 50));
+  if (contextRows.length > 0) {
+    rowSvg.push(
+      `    <line x1="24" y1="${contextTop}" x2="776" y2="${contextTop}" class="ln" stroke-width="1"/>`,
+      `    <text x="24" y="${contextTop + 28}" class="mu" font-size="14">${escapeXml(text.contextCaption)}</text>`,
+      ...contextRows.map((row, index) => rowGroup(row, contextTop + 40 + index * 50)),
+    );
+  }
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="${height}" viewBox="0 0 800 ${height}" font-family="${text.fonts}">`,
     "  <style>",
-    "    .fg{fill:#1f2328}.mu{fill:#59636e}.up{fill:#d0d7de}.ac{fill:#1a7f37}",
-    "    @media (prefers-color-scheme: dark){.fg{fill:#e6edf3}.mu{fill:#9198a1}.up{fill:#3d444d}.ac{fill:#3fb950}}",
+    "    .fg{fill:#1f2328}.mu{fill:#59636e}.up{fill:#d0d7de}.ac{fill:#1a7f37}.ln{stroke:#d0d7de}",
+    "    @media (prefers-color-scheme: dark){.fg{fill:#e6edf3}.mu{fill:#9198a1}.up{fill:#3d444d}.ac{fill:#3fb950}.ln{stroke:#3d444d}}",
     "    .num{font-variant-numeric:tabular-nums}",
     "  </style>",
     `  <text x="24" y="34" class="mu" font-size="14">${escapeXml(text.caption(rows.length))}</text>`,
@@ -637,7 +703,7 @@ function readFileSyncText(filePath) {
 
 async function preloadReadmes() {
   const cache = new Map();
-  for (const extension of config.extensions) {
+  for (const extension of config.extensions.filter((item) => item.upstreamPackage)) {
     const root = path.join(packagesRoot, extension.directory);
     for (const fileName of ["README.md", EXTENSION_ZH_README]) {
       const filePath = path.join(root, fileName);
@@ -737,6 +803,10 @@ function printComparison(currentResult, oldResult) {
   for (const extension of currentResult.extensions) {
     const oldExtension = oldResult?.extensions?.find((item) => item.id === extension.id);
     for (const profile of extension.profiles) {
+      if (!profile.upstream) {
+        console.log(`  ${extension.displayName}/${profile.label}: ${format(profile.lean.totalTokens)} (no upstream)`);
+        continue;
+      }
       const oldProfile = oldExtension?.profiles?.find((item) => item.id === profile.id);
       const leanDelta = oldProfile ? profile.lean.totalTokens - oldProfile.lean.totalTokens : undefined;
       const upstreamDelta = oldProfile ? profile.upstream.totalTokens - oldProfile.upstream.totalTokens : undefined;

@@ -52,12 +52,25 @@
       ]
     },
     {
+      "id": "context-logbook",
+      "directory": "pi-context-logbook",
+      "displayName": "Context Logbook",
+      "group": "context",
+      "profiles": [
+        {
+          "id": "default",
+          "label": "Default"
+        }
+      ]
+    },
+    {
       "id": "billion-context",
       "directory": "billion-context-pi-lean",
       "displayName": "Billion Context",
       "upstreamPackage": "billion-context-pi",
       "leanEntry": "lean/index.ts",
       "readmeBenchmarkBlock": false,
+      "group": "context",
       "profiles": [
         {
           "id": "default",

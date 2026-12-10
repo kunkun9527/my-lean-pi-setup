@@ -4,22 +4,23 @@
 
 **Your Pi, batteries included. Same power, less drain.**
 
-Lean versions of 5 popular Pi extensions, plus an `AGENTS.md` template.<br>
+Lean versions of 4 popular Pi extensions, long-context management, and an `AGENTS.md` template.<br>
 Same features, same quality, a fraction of the always-on context.
 
 [简体中文](README.zh-CN.md)
 
 <br>
 
-<img src="benchmarks/chart.svg" alt="Always-on context at startup: lean versions versus pinned upstream" width="800">
+<img src="benchmarks/chart.svg" alt="Always-on context at startup: lean versions versus pinned upstream, plus the two long-context extensions" width="800">
 
 </div>
 
 ## Why
 
-This is the [Pi coding agent](https://github.com/earendil-works/pi) setup I use every day. The goal is simple: send less useless context with every request. Fewer tokens means lower cost, and the model can focus on what matters, so it works smarter. The repo has three parts:
+This is the [Pi coding agent](https://github.com/earendil-works/pi) setup I use every day. The goal is simple: send less useless context with every request. Fewer tokens means lower cost, and the model can focus on what matters, so it works smarter. The repo has four parts:
 
-* **Lean versions of 5 popular extensions**: same features, much shorter tool prompts.
+* **Lean versions of 4 popular extensions**: same features, much shorter tool prompts.
+* **Long-context management**: [pi-context-logbook](#pi-context-logbook), my own extension, or [billion-context-pi-lean](#billion-context-pi-lean); pick one.
 * **2 companion tools**: for the base prompt and seeing where tokens go.
 * **An `AGENTS.md` template**.
 
@@ -44,10 +45,15 @@ This is the [Pi coding agent](https://github.com/earendil-works/pi) setup I use 
    pi install npm:@ssk_dev/pi-web-access-lean
    pi install npm:@ssk_dev/rpiv-ask-user-question-lean
    pi install npm:@ssk_dev/rpiv-todo-lean
-   pi install npm:billion-context-pi-lean    # or pi-blackhole; see Long-context management
    ```
 
-4. Measure again with `pi-context-view` to see what you saved.
+4. For long sessions, install one [long-context extension](#long-context-management):
+
+   ```bash
+   pi install npm:pi-context-logbook    # or billion-context-pi-lean
+   ```
+
+5. Measure again with `pi-context-view` to see what you saved.
 
 Keep in mind:
 
@@ -71,7 +77,7 @@ pi install npm:pi-context-view
 
 ### pi-docs-slim
 
-[pi-docs-slim](https://github.com/kunkun9527/pi-docs-slim) makes Pi's built-in documentation guidance load only when needed (ask with `/pi`), so the base prompt gets shorter. That guidance is a `<docs>` block of about 1,400 characters (~350 tokens) sent with every request; on Pi-Bolt's bare system prompt, removing it takes 2,561 characters down to 1,153 (−55%). It trims Pi's own prompt rather than an extension's, so it isn't counted in the extension benchmark; see [its README](https://github.com/kunkun9527/pi-docs-slim#how-much-it-saves) for how it was measured. It's my fork of Rob Zolkos's [pi-slim](https://github.com/robzolkos/pi-slim), updated to work on Pi 0.87.1; the original no longer removes the docs there.
+[pi-docs-slim](https://github.com/kunkun9527/pi-docs-slim) makes Pi's built-in documentation guidance load only when needed (ask with `/pi`), so the base prompt gets shorter. That guidance is a `<docs>` block of about 1,400 characters (~350 tokens) sent with every request; on a bare system prompt, removing it takes 2,561 characters down to 1,153 (−55%). It trims Pi's own prompt rather than an extension's, so it isn't counted in the extension benchmark; see [its README](https://github.com/kunkun9527/pi-docs-slim#how-much-it-saves) for how it was measured. It's my fork of Rob Zolkos's [pi-slim](https://github.com/robzolkos/pi-slim), updated to work on Pi 0.87.1; the original no longer removes the docs there.
 
 ```bash
 pi install npm:@ssk_dev/pi-docs-slim
@@ -87,12 +93,13 @@ Many great Pi extensions ship long tool descriptions that get sent with every re
 | [pi-web-access-lean](https://github.com/kunkun9527/pi-web-access-lean) | Searches the web, checks claims, fetches pages, pages through long results | Four tools merged into one `web_access`; advanced options in on-demand help |
 | [rpiv-ask-user-question-lean](https://github.com/kunkun9527/rpiv-ask-user-question-lean) | Asks multiple-choice questions when a requirement or decision is unclear | Repeated wording removed; question UI and option validation unchanged |
 | [rpiv-todo-lean](https://github.com/kunkun9527/rpiv-todo-lean) | Breaks work into tasks, tracks dependencies and progress | Shorter, flatter schema; no task features dropped |
-| [billion-context-pi-lean](https://github.com/kunkun9527/billion-context-pi-lean) | Compresses older conversation into summaries and restores details on demand, keeping long sessions in a small context | 8 tools cut to `compress` and `acp_context` (subagent delegation removed); the always-on prompt keeps only the rules needed before a call |
+
+billion-context-pi-lean is also a lean version, but it is compared with pi-context-logbook under [Long-context management](#long-context-management).
 
 ### Context used at startup
 
 <!-- token-benchmark:aggregate:start -->
-Together, the 5 Lean extensions cut the always-on context the model reads every turn by **19,847 tokens (93.0%)** versus their pinned upstream versions; the chart is [at the top](#my-lean-pi-setup).
+Together, the 4 Lean extensions cut the always-on context the model reads every turn by **11,680 tokens (92.1%)** versus their pinned upstream versions; the chart is [at the top](#my-lean-pi-setup).
 
 <details>
 <summary>Per-extension numbers and methodology</summary>
@@ -103,8 +110,7 @@ Together, the 5 Lean extensions cut the always-on context the model reads every 
 | `rpiv-ask-user-question-lean` | **220** | 1,258 | 1,038 | **82.5%** |
 | `rpiv-todo-lean` | **354** | 1,303 | 949 | **72.8%** |
 | `pi-subagents-lean` | **275** | 8,956 | 8,681 | **96.9%** |
-| `billion-context-pi-lean` | **503** | 8,670 | 8,167 | **94.2%** |
-| **Total** | **1,505** | **21,352** | **19,847** | **93.0%** |
+| **Total** | **1,002** | **12,682** | **11,680** | **92.1%** |
 
 - Measured with Pi `1.4.0` and the repository's `npm run benchmark`.
 - Each variant runs in its own temporary process with an empty working directory, home and Pi agent directory.
@@ -116,29 +122,64 @@ Together, the 5 Lean extensions cut the always-on context the model reads every 
 
 ## Long-context management
 
-By default I use **billion-context-pi-lean**; **pi-blackhole** is the alternative. Both manage long context (say, one session running for days and adding up to billions of tokens), but in different ways. **Install only one**: both take over Pi's compaction and will overwrite each other.
+These extensions keep a long session (say, one running for days and adding up to billions of tokens) within a set context range: even on a 1M-window model, context stays around 200k or less, so the model stays in its smart zone and avoids context rot (the longer the context, the more the model overlooks or misremembers earlier content).
 
-The core job of both is to keep context within a set range: even on a 1M-window model, context stays around 200k or less, so the model stays in its smart zone and avoids context rot (the longer the context, the more the model overlooks or misremembers earlier content). billion-context-pi-lean does this out of the box; pi-blackhole's default threshold is looser, so I recommend lowering it (see [below](#pi-blackhole)).
+By default I now use **pi-context-logbook**; **billion-context-pi-lean** is still maintained and remains a good alternative. **Pick one and install only one**: both take over Pi's compaction and would overwrite each other.
 
 I compact at 150k–200k. Replaying my own sessions at Opus 5.5 prices, the cheapest point is about 95k, but it compacts too often; 150k–200k costs only 10%–21% more with 57%–72% fewer compactions, while running up to 1M costs 175% more. See [the cost math](docs/long-context.md).
 
-| | billion-context-pi-lean | pi-blackhole |
+| | pi-context-logbook | billion-context-pi-lean |
 | --- | --- | --- |
-| Who compacts | The model decides when and what to compress; the main model or a cheap model you choose writes the summary | Code extracts goals, files, commits, preferences, etc. by rule; no model call |
-| Compaction cost | Summaries cost output tokens; with a cheap summary model, the main model writes only a 1–2 sentence note | Compaction itself is free |
-| Getting originals back | `decompress` restores the original content into context | `recall` searches the raw session log and returns snippets on demand |
-| Cache | Cache-friendly | After compaction, the extracted info and memory form a new prefix that has to be cached again, but it's small |
-| Extra requirement | None; a cheap summary model is optional | Its built-in memory runs as background workers that need a cheap model |
+| When it compacts | At a context size you set (default 200K) | When enough old, compressible content piles up (Nudge interval, default 50K; about 150k total in my sessions) |
+| Who decides, who writes | The extension decides on its own; notes are written in the background by the main model or a cheaper model you pick | The main model calls `compress` and picks the ranges; the main model or a cheap summary model writes the summary |
+| Getting originals back | `recall` searches the originals (Chinese included) or fetches them by message number; they never leave the session | `decompress` restores the original content into context |
+| Cache after compaction | Notes are append-only; 85–88% cache hits on the first request after a compaction (measured) | Cache-friendly |
 
-**When to switch to pi-blackhole** (otherwise stay with billion-context-pi-lean):
+Always-on context each one adds to every request:
 
-* You want compaction to cost no model tokens at all: it extracts by rule, without calling a model.
-* You want background memory that keeps recording key facts and decisions as you go.
-* You have a cheap model for its workers (e.g. GPT Luna, or a local model), and don't mind re-caching the prefix after each compaction.
+<!-- token-benchmark:context:start -->
+| Extension | Always-on per request | Breakdown | Reference |
+| --- | ---: | --- | --- |
+| `pi-context-logbook` | **234** | `recall` (234) | original design, no upstream |
+| `billion-context-pi-lean` | **503** | `compress` (231) + `acp_context` (87) + prompt additions (185) | upstream `billion-context-pi@0.1.83`: 8,670 |
+
+<sub>Measured like [the lean extensions](#context-used-at-startup): Pi 1.4.0, tokens estimated as `ceil(characters / 4)`.</sub>
+<!-- token-benchmark:context:end -->
+
+### pi-context-logbook
+
+[pi-context-logbook](https://github.com/kunkun9527/pi-context-logbook) is my own extension. Maintaining billion-context-pi-lean taught me what long sessions need; this is a redesign built on Pi's own compaction. Older messages become notes, written in the background, and the original messages are never lost.
+
+**Why it's now my default:**
+
+* **Compaction doesn't interrupt work.** Notes are written in the background while you and the model keep going, then switched in when Pi is idle or between two steps of a run. The model never spends a turn deciding what to compress.
+* **The prompt cache stays warm.** Notes are only appended, behind a fixed opening, so everything before the newest notes is unchanged. Measured: 85–88% cache hits on the first request after a compaction, versus 26–39% with notes placed first ([test log](https://github.com/kunkun9527/pi-context-logbook/blob/master/docs/VERIFY.md)).
+* **Nothing is lost.** Every original message stays in the session. Each note cites message numbers, and `recall` searches the originals (Chinese included) or fetches them by number.
+* **In range out of the box.** It compacts at 200K by default, inside the 150k–200k range above, with a backstop at 500K. No tuning needed.
+* **A cheap model can write the notes.** The main model writes them by default; pick a cheaper one in `/ctx-settings`.
+* **Light and easy to undo.** One always-on tool, `recall`. It changes no Pi setting; remove it and Pi's own compaction comes back.
+
+Trade-offs: every compaction is one model call, and it is new: its real-session tests used Claude Haiku 5.5 as the notes model.
+
+<details>
+<summary><b>Setup</b>: install, check it's loaded, optionally pick a cheaper notes model</summary>
+
+1. Install: `pi install npm:pi-context-logbook` (needs Pi 1.2.0 or later).
+2. Start Pi (or run `/reload`) and run `/ctx-status`: a first line starting with `compaction: on` means it's loaded.
+3. Optional: pick a cheaper notes model in `/ctx-settings`.
+
+Don't enable it together with billion-context-pi-lean or pi-blackhole. Other options: its [README](https://github.com/kunkun9527/pi-context-logbook#readme); the design, with diagrams: [How it works](https://github.com/kunkun9527/pi-context-logbook/blob/master/docs/HOW-IT-WORKS.md).
+
+</details>
 
 ### billion-context-pi-lean
 
 [billion-context-pi-lean](https://github.com/kunkun9527/billion-context-pi-lean) turns older conversation into summaries and brings details back when you need them. The model decides when and what to compress, instead of everything getting cut off at a hard limit. Most useful for long sessions and models with small context windows.
+
+**When to choose it instead of pi-context-logbook:**
+
+* You want the model itself to decide when and what to compress.
+* You want originals restored straight into context (`decompress`) rather than fetched on demand.
 
 It nudges the model to compress once enough old, compressible content has piled up (Nudge interval, default 50K). That is not the total context: in my sessions the default compacts at about 150k and the 70K I use at about 185k, so it stays in range with little or no tuning.
 
@@ -163,7 +204,20 @@ Don't install it together with `billion-context-pi` or `billion-context`: tools 
 
 ### pi-blackhole
 
+No longer my first choice; kept for reference.
+
+<details>
+<summary><b>pi-blackhole</b>: rule-based compaction with background memory. When to choose it, setup, Chinese fork</summary>
+
 [pi-blackhole](https://github.com/k0valik/pi-blackhole) replaces Pi's built-in `/compact` with algorithmic compaction: it extracts structured information from older turns without calling a model. It also has observational memory: background workers keep recording key facts and decisions, which are carried into each compaction.
+
+**When to choose it** (over the two above):
+
+* You want compaction itself to cost no model tokens: it extracts goals, files, commits, preferences, etc. by rule, without calling a model.
+* You want background memory that keeps recording key facts and decisions as you go.
+* You have a cheap model for its workers (e.g. GPT Luna, or a local model), and don't mind re-caching the prefix after each compaction: the extracted info and memory form a new prefix, though a small one.
+
+Its `recall` searches the raw session log and returns snippets on demand. Its default threshold is looser than the 150k–200k above, so lower it (step 3 below).
 
 <details>
 <summary><b>Setup</b>: install, give memory a cheap model, lower the compaction threshold</summary>
@@ -212,6 +266,8 @@ pi install git:github.com/kunkun9527/pi-blackhole
 ```
 
 Installing from git requires `"npmCommand": ["npm"]` in `~/.pi/agent/settings.json`. Install either upstream or the fork, not both.
+
+</details>
 
 </details>
 
