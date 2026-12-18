@@ -99,18 +99,18 @@ billion-context-pi-lean is also a lean version, but it is compared with pi-conte
 ### Context used at startup
 
 <!-- token-benchmark:aggregate:start -->
-Together, the 4 Lean extensions cut the always-on context the model reads every turn by **11,680 tokens (92.1%)** versus their pinned upstream versions; the chart is [at the top](#my-lean-pi-setup).
+Together, the 4 Lean extensions cut the always-on context the model reads every turn by **11,667 tokens (92.1%)** versus their pinned upstream versions; the chart is [at the top](#my-lean-pi-setup).
 
 <details>
 <summary>Per-extension numbers and methodology</summary>
 
 | Extension | Lean | Pinned upstream | Saved | Reduction |
 | --- | ---: | ---: | ---: | ---: |
-| `pi-web-access-lean` | **153** | 1,165 | 1,012 | **86.9%** |
+| `pi-web-access-lean` | **153** | 1,161 | 1,008 | **86.8%** |
 | `rpiv-ask-user-question-lean` | **220** | 1,258 | 1,038 | **82.5%** |
 | `rpiv-todo-lean` | **354** | 1,303 | 949 | **72.8%** |
-| `pi-subagents-lean` | **275** | 8,956 | 8,681 | **96.9%** |
-| **Total** | **1,002** | **12,682** | **11,680** | **92.1%** |
+| `pi-subagents-lean` | **275** | 8,947 | 8,672 | **96.9%** |
+| **Total** | **1,002** | **12,669** | **11,667** | **92.1%** |
 
 - Measured with Pi `1.4.0` and the repository's `npm run benchmark`.
 - Each variant runs in its own temporary process with an empty working directory, home and Pi agent directory.
